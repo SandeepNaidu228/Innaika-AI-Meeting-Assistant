@@ -1,0 +1,98 @@
+# ===== Environment / secrets (NEVER commit) =====
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+
+# ===== Databases / runtime data (never commit) =====
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite3
+storage/
+chroma/
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.eggs/
+build/
+
+# Backup / scratch files
+*.bak
+*.backup
+*_backup.*
+
+# ===== Virtual environments =====
+.venv/
+venv/
+env/
+ENV/
+
+# ===== Test / lint caches =====
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+coverage/
+htmlcov/
+.tox/
+
+# ===== Node / frontend =====
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# TypeScript build info
+*.tsbuildinfo
+
+# ===== Logs & runtime output =====
+*.log
+*.err
+*.out
+logs/
+
+# ===== OS / IDE =====
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# ===== Large media fixtures / generated audio =====
+meeting_3min.wav
+_tts_clips/
+_tts_norm/
+
+# ===== One-off dev scripts =====
+_diag_*.py
+_fix_*.py
+_e2e_*.py
+e2e_validate.py
+_make_*.ps1
+_readme_*.py
+_tts_*.ps1
+_verify_*.ps1
+_list_files.py
+_structure*.txt
+_all_files.txt
+
+
+# Vite config compile artifacts (from npm run build)
+frontend/vite.config.js
+frontend/vite.config.d.ts

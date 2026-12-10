@@ -1,0 +1,29 @@
+# Never bake these into the image — secrets come from HF Space Secrets.
+.env
+.env.*
+!.env.example
+
+# Local data / caches
+local.db
+*.db
+*.sqlite3
+storage/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+.coverage
+
+# Local virtualenvs
+.venv/
+venv/
+
+# Not needed inside the image
+tests/
+*.egg-info/
+build/
+dist/
+logs/
+*.log

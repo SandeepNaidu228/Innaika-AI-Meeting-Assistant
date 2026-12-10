@@ -1,0 +1,10 @@
+{
+  "_comment_1": "Routes frontend /api/* calls to the Hugging Face Spaces backend, keeping the existing relative '/api' Axios base URL working in production (same-origin from the browser's perspective -> no CORS preflight).",
+  "_comment_2": "ACTION REQUIRED BEFORE DEPLOYING: replace YOUR-SPACE-OWNER and YOUR-SPACE-NAME below with the real Hugging Face Space URL once the Space is created. Do not commit a real URL that differs from the actual Space.",
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://YOUR-SPACE-OWNER-YOUR-SPACE-NAME.hf.space/api/:path*"
+    }
+  ]
+}

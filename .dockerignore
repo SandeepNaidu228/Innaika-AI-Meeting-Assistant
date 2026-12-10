@@ -1,0 +1,68 @@
+# =============================================================================
+# AI Meeting Assistant — Docker build-context exclusions
+# Used by Dockerfile.space (single HF Space image). Keeps the build context
+# small AND guarantees no real secrets / meeting data enter the image or the
+# Hugging Face Space repository.
+# =============================================================================
+
+# --- Secrets & environment files (CRITICAL: never bake into image) ---
+.env
+.env.*
+backend/.env
+backend/.env.*
+!.env.example
+!.backend/.env.example
+
+# --- Databases & runtime data (real meeting data must NOT be pushed) ---
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite3
+local.db
+test.db
+
+# --- Storage tree (recordings, processed audio, emails, chroma) ---
+storage/
+backend/storage/
+chroma/
+
+# --- Virtual environments ---
+.venv/
+venv/
+env/
+
+# --- Node (frontend deps are installed INSIDE the build stage via npm ci) ---
+node_modules/
+frontend/node_modules/
+
+# --- Build outputs (rebuilt inside the image by Vite) ---
+dist/
+frontend/dist/
+
+# --- Python caches / packaging artifacts ---
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+build/
+
+# --- Git & IDE ---
+.git/
+.github/
+.idea/
+.vscode/
+
+# --- Large media / generated fixtures ---
+meeting_3min.wav
+_tts_clips/
+_tts_norm/
+
+# --- Docs & one-off dev scripts (not needed in the image) ---
+docs/
+spec/
+*.log
+*.bak
+*.backup

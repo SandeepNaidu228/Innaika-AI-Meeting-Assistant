@@ -1,0 +1,21 @@
+# Caddy reverse proxy for the AI Meeting Assistant.
+# Automatic HTTPS via Let's Encrypt — requires:
+#   1. $DOMAIN resolves (A record) to this VM's public IP
+#   2. Ports 80 + 443 open in BOTH the OCI Security List/NSG AND the VM
+#      firewall (iptables) — see docs/ORACLE_DEPLOYMENT.md §6.
+#
+# A free DuckDNS subdomain (e.g. yourname.duckdns.org) works fine.
+
+{$DOMAIN} {
+	encode gzip zstd
+
+	# API + SPA are both served by the FastAPI app (same origin).
+	reverse_proxy app:7860
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+}

@@ -1,0 +1,58 @@
+# =============================================================================
+# AI Meeting Assistant — SINGLE Hugging Face Space image (frontend + backend)
+#
+# Build context is the REPOSITORY ROOT (not backend/), because it builds both
+# the React/Vite frontend and the FastAPI backend:
+#
+#     docker build -t ai-meeting-assistant .
+#     docker run --rm -p 7860:7860 ai-meeting-assistant
+#
+# The frontend is served by FastAPI itself (SERVE_STATIC_DIR) so the browser
+# sees a same-origin '/api' base URL — no CORS, no proxy, no frontend changes.
+# All credentials (HF_TOKEN, GEMINI_API_KEY, ADMIN_PASSWORD, SECRET_KEY, ...)
+# MUST be provided through HF Space Secrets at runtime.
+# =============================================================================
+# --- Stage 1: build the React/Vite SPA ---------------------------------------
+FROM node:20-slim AS frontend-build
+WORKDIR /build
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+# Relative '/api' axios base works as-is; no VITE_* vars required.
+RUN npm run build
+
+# --- Stage 2: backend + static assets ----------------------------------------
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+# ffmpeg is required by the audio preprocessing pipeline (mono 16 kHz WAV).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg curl \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app/backend
+
+COPY backend/pyproject.toml ./
+COPY backend/app ./app
+COPY backend/alembic ./alembic
+COPY backend/alembic.ini backend/run_migrations.py backend/init_db.py ./
+RUN pip install --no-cache-dir .
+
+# Built SPA from stage 1.
+COPY --from=frontend-build /build/dist /app/frontend/dist
+
+# Default persistent-data layout. These mirror the values documented for the
+# Hugging Face Space Variables; runtime env vars always override them.
+RUN mkdir -p /data/storage/chroma /data/storage/recordings /data/storage/processed /data/storage/emails
+ENV DATABASE_URL=sqlite+aiosqlite:////data/local.db \
+    STORAGE_DIR=/data/storage \
+    CHROMA_PERSIST_DIR=/data/storage/chroma \
+    SERVE_STATIC_DIR=/app/frontend/dist
+
+# Hugging Face Spaces injects $PORT (default 7860 locally).
+EXPOSE 7860
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-7860}"]

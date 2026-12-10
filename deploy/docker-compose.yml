@@ -1,0 +1,74 @@
+# =============================================================================
+# AI Meeting Assistant — Oracle Cloud Always Free (ARM A1) production stack
+#
+#   internet ──80/443──▶ Caddy (auto-HTTPS) ──▶ FastAPI app :7860
+#                                              ├─ serves built React SPA (/)
+#                                              └─ API under /api/*
+#                                persistent host dir /opt/ama/data → /data
+#                                (local.db + storage/recordings|processed|
+#                                 emails|chroma)
+#
+# Single-replica BY DESIGN: SQLite is a single-writer database. Never scale
+# the `app` service beyond 1. Run from the deploy/ directory:
+#     cp .env.production.example .env.production   # then fill in secrets
+#     docker compose up -d --build
+# =============================================================================
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile.space
+    image: ama-app:latest
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      # Absolute paths inside the container; backed by the volume below so
+      # all mutable data survives rebuilds and restarts.
+      DATABASE_URL: sqlite+aiosqlite:////data/local.db
+      STORAGE_DIR: /data/storage
+      CHROMA_PERSIST_DIR: /data/storage/chroma
+      SERVE_STATIC_DIR: /app/frontend/dist
+    expose:
+      - "7860"
+    volumes:
+      # Host directory (ideally on the OCI block volume mount, e.g. a
+      # dedicated 100+ GB block volume mounted at /opt/ama/data).
+      - /opt/ama/data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7860/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 300s   # first boot downloads whisper/pyannote models
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env.production}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data       # Let's Encrypt certificates + ACME account
+      - caddy_config:/config
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  caddy_data:
+  caddy_config:
