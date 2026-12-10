@@ -1,50 +1,56 @@
-import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { searchApi } from '../api';
-import type { SearchResponse } from '../types';
-import { SearchBar } from '../components/SearchBar';
-import { usePendingAction } from '../hooks/usePending';
 
-/**
- * Phase 7 (FR-12): search page.
- *
- * The backend's ``/api/search`` now queries ChromaDB first and
- * falls back to PostgreSQL ``ILIKE`` on failure. The response
- * shape is ``{meetings: [{meeting, matches: [{chunk_id, text,
- * score, source_type, speaker_label, start_time, end_time,
- * meeting_id}]}], backend}``. The page renders both shapes
- * uniformly (the backend normalizes them).
- */
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import {
+  ArrowUpRight,
+  Clock3,
+  FileText,
+  Search as SearchIcon,
+  Sparkles,
+} from "lucide-react";
+
+import { searchApi } from "../api";
+import type { SearchResponse } from "../types";
+import { SearchBar } from "../components/SearchBar";
+import { usePendingAction } from "../hooks/usePending";
+
 export function Search() {
   const [params, setParams] = useSearchParams();
-  const initialQ = params.get('q') ?? '';
-  const [query, setQuery] = useState(initialQ);
+  const initialQuery = params.get("q") ?? "";
+
+  const [query, setQuery] = useState(initialQuery);
   const [result, setResult] = useState<SearchResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Duplicate-request guard for the search action.
+
   const searchAction = usePendingAction();
 
   useEffect(() => {
-    if (initialQ) doSearch(initialQ);
+    if (initialQuery) {
+      void doSearch(initialQuery);
+    }
   }, []);
 
-  async function doSearch(q: string) {
-    if (!q.trim()) return;
+  async function doSearch(value: string) {
+    const trimmed = value.trim();
+    if (!trimmed) return;
+
     await searchAction.run(async () => {
       setLoading(true);
       setError(null);
-      setParams({ q });
+      setParams({ q: trimmed });
+
       try {
-        const data = await searchApi.search(q);
-        setResult(data);
+        const response = await searchApi.search(trimmed);
+        setResult(response);
       } catch (e: any) {
         const status = e?.response?.status;
         const code = e?.response?.data?.error?.code;
-        if (status === 400 && code === 'EMPTY_QUERY') {
-          setError('Please enter a non-empty query.');
+
+        if (status === 400 && code === "EMPTY_QUERY") {
+          setError("Please enter a search query.");
         } else {
-          setError(e?.message ?? 'Search failed');
+          setError(e?.message ?? "Search failed. Please try again.");
         }
       } finally {
         setLoading(false);
@@ -53,133 +59,183 @@ export function Search() {
   }
 
   return (
-    <div className="fade-in-up">
-      {/* Standard page header */}
-      <div className="page-header">
+    <div className="innaika-search-page">
+      <header className="innaika-page-intro">
         <div>
-          <h1 className="page-header__title">Search</h1>
-          <p className="page-header__subtitle">
-            Search transcripts, summaries, decisions, and action items across
-            your meeting corpus. Backed by ChromaDB; the keyword fallback runs
-            automatically if the vector store is unavailable.
+          <div className="innaika-eyebrow">
+            <span className="innaika-eyebrow__dot" />
+            YOUR KNOWLEDGE BASE
+          </div>
+
+          <h1 className="innaika-page-title">Find the conversation.</h1>
+
+          <p className="innaika-page-description">
+            Search across meeting transcripts and discover the exact moments
+            where topics, decisions and ideas were discussed.
           </p>
         </div>
-      </div>
+      </header>
 
-      <div className="card" style={{ marginBottom: 20 }}>
-        <SearchBar
-          onSearch={(q) => {
-            setQuery(q);
-            doSearch(q);
-          }}
-          initialValue={query}
-          placeholder="Search transcripts and titles…"
-          pending={searchAction.pending}
-        />
-        <p className="muted" style={{ marginTop: 8 }}>
-          Semantic vector search over every processed meeting — quotes, topics,
-          decisions and action items included.
+      <section className="innaika-search-hero">
+        <div className="innaika-search-hero__icon">
+          <Sparkles size={19} />
+        </div>
+
+        <h2>What are you looking for?</h2>
+
+        <p>
+          Search by topic, phrase, decision, person or action item.
         </p>
-      </div>
 
-      {error && <div className="error-banner">{error}</div>}
+        <div className="innaika-search-hero__input">
+          <SearchBar
+            onSearch={(value) => {
+              setQuery(value);
+              void doSearch(value);
+            }}
+            initialValue={query}
+            placeholder="e.g. What did we decide about the launch?"
+            pending={searchAction.pending}
+          />
+        </div>
+
+        <div className="innaika-search-hero__hint">
+          <SearchIcon size={13} />
+          Semantic search across your processed meetings
+        </div>
+      </section>
+
+      {error && (
+        <div className="innaika-inline-error" role="alert">
+          {error}
+        </div>
+      )}
+
       {loading && (
-        <div className="card">
-          <div className="skeleton skeleton--card" />
-          <div className="skeleton skeleton--card" style={{ marginTop: 12 }} />
+        <div className="innaika-search-loading">
+          <div className="innaika-search-skeleton" />
+          <div className="innaika-search-skeleton" />
+          <div className="innaika-search-skeleton" />
         </div>
       )}
 
       {result && !loading && (
-        <>
-          <div
-            className="row"
-            style={{
-              gap: 10,
-              marginBottom: 16,
-              color: 'var(--muted)',
-              fontSize: 'var(--text-sm)',
-              flexWrap: 'wrap',
-            }}
-          >
-            <span className="summary-badge summary-badge--blue">
-              {result.total_meetings} meeting{result.total_meetings === 1 ? '' : 's'} match
-              &quot;{result.query}&quot;
-            </span>
-            <span className="summary-badge summary-badge--gray">
-              backend: <code>{result.backend}</code>
+        <section className="innaika-search-results">
+          <div className="innaika-search-results__heading">
+            <div>
+              <span className="innaika-eyebrow">SEARCH RESULTS</span>
+              <h2>
+                {result.total_meetings}{" "}
+                {result.total_meetings === 1 ? "meeting" : "meetings"} found
+              </h2>
+              <p>
+                Results for <strong>"{result.query}"</strong>
+              </p>
+            </div>
+
+            <span className="innaika-search-backend">
+              {result.backend}
             </span>
           </div>
 
           {result.meetings.length === 0 ? (
-            <div className="empty-state">
-              <div className="empty-state__title">No matches</div>
-              <p className="empty-state__text">
-                Nothing found for &quot;{result.query}&quot;. Try a different
-                phrase or fewer keywords.
+            <div className="innaika-search-empty">
+              <div className="innaika-search-empty__icon">
+                <SearchIcon size={22} />
+              </div>
+              <h3>No matching conversations</h3>
+              <p>
+                Try different keywords or a broader phrase. You can search
+                for topics, people, decisions and commitments.
               </p>
             </div>
           ) : (
-            result.meetings.map((m) => (
-              <div key={m.meeting.id} className="search-result-meeting">
-                <div className="search-result-meeting__header">
-                  <div className="meeting-row__icon">
-                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="m22 8-6 4 6 4V8Z" />
-                      <rect x="2" y="6" width="14" height="12" rx="2" />
-                    </svg>
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <Link
-                      to={`/meetings/${m.meeting.id}`}
-                      style={{ fontSize: 'var(--text-base)', fontWeight: 600, color: 'var(--text)' }}
-                    >
-                      {m.meeting.title}
-                    </Link>
-                    <div className="muted" style={{ marginTop: 2, fontSize: 'var(--text-xs)' }}>
-                      {new Date(m.meeting.created_at).toLocaleDateString(undefined, {
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric',
-                      })}
+            <div className="innaika-search-result-list">
+              {result.meetings.map((item) => (
+                <article
+                  key={item.meeting.id}
+                  className="innaika-search-result"
+                >
+                  <div className="innaika-search-result__header">
+                    <div className="innaika-search-result__file-icon">
+                      <FileText size={18} />
                     </div>
+
+                    <div className="innaika-search-result__meeting">
+                      <Link to={`/meetings/${item.meeting.id}`}>
+                        {item.meeting.title}
+                        <ArrowUpRight size={14} />
+                      </Link>
+
+                      <span>
+                        <Clock3 size={12} />
+                        {new Date(item.meeting.created_at).toLocaleDateString(
+                          undefined,
+                          {
+                            month: "short",
+                            day: "numeric",
+                            year: "numeric",
+                          },
+                        )}
+                      </span>
+                    </div>
+
+                    <span className="innaika-match-count">
+                      {item.matches.length}{" "}
+                      {item.matches.length === 1 ? "match" : "matches"}
+                    </span>
                   </div>
-                  <span className="summary-badge summary-badge--gray">
-                    {m.matches.length} match{m.matches.length === 1 ? '' : 'es'}
-                  </span>
-                </div>
-                {m.matches.length > 0 && (
-                  <div className="search-result-meeting__matches">
-                    {m.matches.map((match) => (
-                      <div key={match.chunk_id} className="search-match">
-                        <div className="search-match__meta">
-                          <span className="citation-badge">
-                            {match.speaker_label || match.source_type || 'CHUNK'}
-                          </span>
-                          {match.start_time != null && match.end_time != null && (
-                            <span>
-                              {formatSeconds(match.start_time)}–{formatSeconds(match.end_time)}
+
+                  {item.matches.length > 0 && (
+                    <div className="innaika-search-matches">
+                      {item.matches.map((match) => (
+                        <div
+                          key={match.chunk_id}
+                          className="innaika-search-match"
+                        >
+                          <div className="innaika-search-match__meta">
+                            <span className="innaika-search-match__speaker">
+                              {match.speaker_label ||
+                                match.source_type ||
+                                "Transcript"}
                             </span>
-                          )}
-                          <span>score {match.score.toFixed(3)}</span>
+
+                            {match.start_time != null &&
+                              match.end_time != null && (
+                                <span className="innaika-search-match__time">
+                                  {formatSeconds(match.start_time)} –{" "}
+                                  {formatSeconds(match.end_time)}
+                                </span>
+                              )}
+                          </div>
+
+                          <p>{match.text}</p>
                         </div>
-                        <div className="search-match__text">{match.text}</div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))
+                      ))}
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
           )}
-        </>
+        </section>
+      )}
+
+      {!result && !loading && (
+        <div className="innaika-search-empty-hint">
+          <span>Search your meeting history</span>
+          <span>Summaries · Transcripts · Decisions · Action items</span>
+        </div>
       )}
     </div>
   );
 }
 
-function formatSeconds(s: number): string {
-  if (s < 60) return `${s.toFixed(1)}s`;
-  const m = Math.floor(s / 60);
-  const rem = s - m * 60;
-  return `${m}m ${rem.toFixed(0)}s`;
+function formatSeconds(seconds: number): string {
+  if (seconds < 60) return `${seconds.toFixed(1)}s`;
+
+  const minutes = Math.floor(seconds / 60);
+  const remaining = seconds - minutes * 60;
+
+  return `${minutes}m ${remaining.toFixed(0)}s`;
 }

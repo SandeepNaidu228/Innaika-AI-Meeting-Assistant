@@ -1,4 +1,6 @@
-import { useRef, useState } from 'react';
+
+import { useRef, useState } from "react";
+import { AudioLines, Headphones } from "lucide-react";
 
 interface Props {
   src: string;
@@ -9,16 +11,34 @@ export function AudioPlayer({ src }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   return (
-    <div>
+    <section className="innaika-audio">
+      <div className="innaika-audio__identity">
+        <span className="innaika-audio__icon">
+          <AudioLines size={19} />
+        </span>
+        <div className="innaika-audio__copy">
+          <strong>Meeting recording</strong>
+          <span>
+            <Headphones size={12} />
+            Original audio
+          </span>
+        </div>
+      </div>
+
       <audio
         ref={ref}
         src={src}
         controls
         preload="metadata"
-        style={{ width: '100%' }}
-        onError={() => setError('Failed to load audio')}
+        className="innaika-audio__controls"
+        onError={() => setError("Failed to load audio")}
       />
-      {error && <div className="error-banner">{error}</div>}
-    </div>
+
+      {error && (
+        <div className="error-banner" role="alert">
+          {error}
+        </div>
+      )}
+    </section>
   );
 }

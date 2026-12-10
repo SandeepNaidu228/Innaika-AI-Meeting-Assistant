@@ -1,120 +1,93 @@
-import { useEffect, useState } from 'react';
-import { summaryApi } from '../api';
-import type { SummaryResponse } from '../types';
+
+import { useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  FileText,
+  Info,
+  RefreshCw,
+  Sparkles,
+  Target,
+  Lightbulb,
+  ListChecks,
+} from "lucide-react";
+import { summaryApi } from "../api";
+import type { SummaryResponse } from "../types";
 
 interface Props {
   meetingId: string;
   initial: SummaryResponse | null;
-  loadStatus: 'ok' | 'not_found' | 'not_ready' | 'unavailable' | 'error';
+  loadStatus: "ok" | "not_found" | "not_ready" | "unavailable" | "error";
   loadError?: string;
   onRefresh: () => void;
 }
 
-const SectionIcon = {
-  overview: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-      <path d="M14 2v6h6" />
-      <path d="M16 13H8" />
-      <path d="M16 17H8" />
-    </svg>
-  ),
-  decisions: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M9 11l3 3L22 4" />
-      <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-    </svg>
-  ),
-  points: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="10" />
-      <path d="M12 16v-4" />
-      <path d="M12 8h.01" />
-    </svg>
-  ),
-  risks: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
-      <path d="M12 9v4" />
-      <path d="M12 17h.01" />
-    </svg>
-  ),
-  next: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M5 12h14" />
-      <path d="m12 5 7 7-7 7" />
-    </svg>
-  ),
-  refresh: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
-      <path d="M21 3v5h-5" />
-    </svg>
-  ),
-};
-
-function Section({
+function SummarySection({
   title,
   icon,
   items,
-  badgeClass,
-  badgeText,
+  variant,
 }: {
   title: string;
   icon: React.ReactNode;
   items: string[] | null | undefined;
-  badgeClass: string;
-  badgeText: string;
+  variant: string;
 }) {
-  if (!items || items.length === 0) {
-    return null;
-  }
+  if (!items || items.length === 0) return null;
+
   return (
-    <div className="summary-section">
-      <div className="summary-section__header">
-        <span style={{ color: 'var(--primary)' }}>{icon}</span>
-        <span className="summary-section__title">{title}</span>
-        <span className={`summary-badge ${badgeClass}`} style={{ marginLeft: 'auto' }}>
-          {badgeText} · {items.length}
+    <section className="innaika-summary-section">
+      <header className="innaika-summary-section__header">
+        <span className={`innaika-summary-section__icon ${variant}`}>
+          {icon}
         </span>
-      </div>
-      <ul className="summary-section__list">
-        {items.map((it, i) => (
-          <li key={i}>{it}</li>
+        <h3>{title}</h3>
+        <span className="innaika-summary-section__count">
+          {items.length}
+        </span>
+      </header>
+
+      <ul className="innaika-summary-section__list">
+        {items.map((item, index) => (
+          <li key={`${title}-${index}`}>{item}</li>
         ))}
       </ul>
-    </div>
+    </section>
   );
 }
 
-function EmptyCard({
+function EmptyState({
+  icon,
   title,
-  text,
+  description,
   actionLabel,
   onAction,
   busy,
 }: {
+  icon: React.ReactNode;
   title: string;
-  text: string;
+  description: string;
   actionLabel: string;
   onAction: () => void;
   busy: boolean;
 }) {
   return (
-    <div className="empty-state">
-      <div className="empty-state__icon">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ width: 28, height: 28 }}>
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-          <path d="M14 2v6h6" />
-          <path d="M16 13H8" />
-          <path d="M16 17H8" />
-        </svg>
-      </div>
-      <div className="empty-state__title">{title}</div>
-      <p className="empty-state__text">{text}</p>
-      <button className="btn" onClick={onAction} disabled={busy}>
-        {SectionIcon.refresh}
-        {busy ? 'Generating…' : actionLabel}
+    <div className="innaika-summary-empty">
+      <span className="innaika-summary-empty__icon">{icon}</span>
+      <h3>{title}</h3>
+      <p>{description}</p>
+      <button
+        className="innaika-button innaika-button--primary"
+        onClick={onAction}
+        disabled={busy}
+      >
+        {busy ? (
+          <RefreshCw size={15} className="innaika-spin" />
+        ) : (
+          <Sparkles size={15} />
+        )}
+        {busy ? "Working…" : actionLabel}
       </button>
     </div>
   );
@@ -131,9 +104,6 @@ export function SummaryPanel({
   const [regenLoading, setRegenLoading] = useState(false);
   const [regenError, setRegenError] = useState<string | null>(null);
 
-  // Sync external ``initial`` updates (e.g. the meeting detail page
-  // polling until the background-generated summary arrives) into local
-  // state so the panel re-renders with the fresh content.
   useEffect(() => {
     if (initial) setSummary(initial);
   }, [initial]);
@@ -141,22 +111,24 @@ export function SummaryPanel({
   async function regenerate() {
     setRegenLoading(true);
     setRegenError(null);
+
     try {
       const fresh = await summaryApi.regenerate(meetingId);
       setSummary(fresh);
       onRefresh();
-    } catch (e: any) {
-      setRegenError(e?.message ?? 'Failed to regenerate summary');
+    } catch (error: any) {
+      setRegenError(error?.message ?? "Failed to regenerate summary");
     } finally {
       setRegenLoading(false);
     }
   }
 
-  if (loadStatus === 'not_ready') {
+  if (loadStatus === "not_ready") {
     return (
-      <EmptyCard
-        title="Summary not ready"
-        text="The meeting has not finished processing yet. The summary will be available once the transcript is ready."
+      <EmptyState
+        icon={<FileText size={22} />}
+        title="Summary is not ready"
+        description="The meeting is still being processed. Your summary will appear here when processing is complete."
         actionLabel="Check again"
         onAction={onRefresh}
         busy={false}
@@ -164,42 +136,57 @@ export function SummaryPanel({
     );
   }
 
-  if (loadStatus === 'unavailable') {
+  if (loadStatus === "unavailable") {
     return (
-      <div>
-        <div className="error-banner">
-          <strong>LLM service unavailable.</strong> LLM is not reachable.
-          Try again later.
+      <div className="innaika-summary-state">
+        <div className="innaika-inline-alert">
+          <AlertTriangle size={17} />
+          <span>
+            <strong>AI service unavailable.</strong> The language model
+            service could not be reached. Try again later.
+          </span>
         </div>
-        <button className="btn" onClick={regenerate} disabled={regenLoading}>
-          {SectionIcon.refresh}
-          {regenLoading ? 'Retrying…' : 'Retry'}
+
+        <button
+          className="innaika-button innaika-button--secondary"
+          onClick={regenerate}
+          disabled={regenLoading}
+        >
+          <RefreshCw size={15} />
+          {regenLoading ? "Retrying…" : "Retry"}
         </button>
-        {regenError && <p className="error-banner" style={{ marginTop: 12 }}>{regenError}</p>}
+
+        {regenError && <p className="error-banner">{regenError}</p>}
       </div>
     );
   }
 
-  if (loadStatus === 'error') {
+  if (loadStatus === "error") {
     return (
-      <div>
-        <div className="error-banner">
-          {loadError ?? 'Failed to load the summary.'}
+      <div className="innaika-summary-state">
+        <div className="innaika-inline-alert">
+          <AlertTriangle size={17} />
+          <span>{loadError ?? "Failed to load the summary."}</span>
         </div>
-        <button className="btn" onClick={onRefresh}>
-          {SectionIcon.refresh}
+
+        <button
+          className="innaika-button innaika-button--secondary"
+          onClick={onRefresh}
+        >
+          <RefreshCw size={15} />
           Retry
         </button>
       </div>
     );
   }
 
-  if (loadStatus === 'not_found' || !summary) {
+  if (loadStatus === "not_found" || !summary) {
     return (
-      <EmptyCard
+      <EmptyState
+        icon={<Sparkles size={22} />}
         title="No summary yet"
-        text="The summary is created automatically once the meeting finishes processing; you can also trigger it manually."
-        actionLabel="Generate Summary"
+        description="The AI summary is generated after meeting processing. You can also trigger generation manually."
+        actionLabel="Generate summary"
         onAction={regenerate}
         busy={regenLoading}
       />
@@ -207,79 +194,93 @@ export function SummaryPanel({
   }
 
   return (
-    <div>
+    <div className="innaika-summary">
       {summary.needs_manual_review && (
-        <div className="warning-banner">
-          <strong>Needs manual review.</strong> The LLM output could not be
-          parsed cleanly; the sections below may be incomplete.
+        <div className="innaika-inline-alert innaika-inline-alert--warning">
+          <Info size={17} />
+          <span>
+            <strong>Manual review recommended.</strong> The AI output could
+            not be parsed cleanly, so some sections may be incomplete.
+          </span>
         </div>
       )}
 
       {summary.executive_summary && (
-        <div className="summary-section">
-          <div className="summary-section__header">
-            <span style={{ color: 'var(--primary)' }}>{SectionIcon.overview}</span>
-            <span className="summary-section__title">Overview</span>
-            <span className="summary-badge summary-badge--blue" style={{ marginLeft: 'auto' }}>
-              Executive Summary
+        <section className="innaika-summary-overview">
+          <div className="innaika-summary-overview__heading">
+            <span className="innaika-summary-overview__icon">
+              <Sparkles size={17} />
             </span>
+            <div>
+              <span>AI GENERATED</span>
+              <h3>Executive summary</h3>
+            </div>
           </div>
-          <div className="summary-section__body">{summary.executive_summary}</div>
-        </div>
+
+          <p>{summary.executive_summary}</p>
+        </section>
       )}
 
-      <Section
-        title="Key Points"
-        icon={SectionIcon.points}
-        items={summary.key_points}
-        badgeClass="summary-badge--blue"
-        badgeText="Points"
-      />
-      <Section
-        title="Decisions"
-        icon={SectionIcon.decisions}
-        items={summary.decisions}
-        badgeClass="summary-badge--green"
-        badgeText="Decisions"
-      />
-      <Section
-        title="Risks"
-        icon={SectionIcon.risks}
-        items={summary.risks}
-        badgeClass="summary-badge--red"
-        badgeText="Risks"
-      />
-      <Section
-        title="Next Steps"
-        icon={SectionIcon.next}
-        items={summary.next_steps}
-        badgeClass="summary-badge--amber"
-        badgeText="Steps"
-      />
+      <div className="innaika-summary-grid">
+        <SummarySection
+          title="Key points"
+          icon={<Lightbulb size={16} />}
+          items={summary.key_points}
+          variant="blue"
+        />
 
-      <div className="summary-panel__footer">
-        <p className="muted summary-panel__meta">
-        Model: {summary.model ?? '—'}
-        {summary.generated_at && (
-          <>
-            {' '}
-            · Generated: {new Date(summary.generated_at).toLocaleString()}
-          </>
-        )}
-      </p>
+        <SummarySection
+          title="Decisions"
+          icon={<CheckCircle2 size={16} />}
+          items={summary.decisions}
+          variant="green"
+        />
+
+        <SummarySection
+          title="Risks"
+          icon={<AlertTriangle size={16} />}
+          items={summary.risks}
+          variant="amber"
+        />
+
+        <SummarySection
+          title="Next steps"
+          icon={<ListChecks size={16} />}
+          items={summary.next_steps}
+          variant="purple"
+        />
+      </div>
+
+      <footer className="innaika-summary-footer">
+        <div className="innaika-summary-footer__metadata">
+          <span>Generated by {summary.model ?? "AI model"}</span>
+          {summary.generated_at && (
+            <span>
+              {new Date(summary.generated_at).toLocaleString()}
+            </span>
+          )}
+        </div>
 
         <button
-          className="btn btn--secondary"
+          className="innaika-button innaika-button--secondary"
           onClick={regenerate}
           disabled={regenLoading}
           aria-busy={regenLoading || undefined}
         >
-          {regenLoading && <span className="spinner btn-spinner" aria-hidden="true" />}
-          {SectionIcon.refresh}
-          {regenLoading ? 'Regenerating…' : 'Regenerate'}
+          <RefreshCw
+            size={14}
+            className={regenLoading ? "innaika-spin" : ""}
+          />
+          {regenLoading ? "Regenerating…" : "Regenerate"}
+          <ArrowRight size={14} />
         </button>
-      </div>
-      {regenError && <p className="error-banner" style={{ marginTop: 12 }}>{regenError}</p>}
+      </footer>
+
+      {regenError && (
+        <p className="error-banner" style={{ marginTop: 12 }}>
+          {regenError}
+        </p>
+      )}
     </div>
   );
 }

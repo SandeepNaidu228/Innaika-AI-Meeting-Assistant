@@ -1,40 +1,58 @@
-import { useState } from 'react';
+
+import { useEffect, useState } from "react";
+import { Search, ArrowRight } from "lucide-react";
 
 interface Props {
-  onSearch: (q: string) => void;
+  onSearch: (query: string) => void;
   initialValue?: string;
   placeholder?: string;
-  /** True while the search request is in flight — disables re-submits. */
   pending?: boolean;
 }
 
-export function SearchBar({ onSearch, initialValue = '', placeholder = 'Search...', pending = false }: Props) {
+export function SearchBar({
+  onSearch,
+  initialValue = "",
+  placeholder = "Search...",
+  pending = false,
+}: Props) {
   const [value, setValue] = useState(initialValue);
+
+  useEffect(() => {
+    setValue(initialValue);
+  }, [initialValue]);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (pending) return; // guard duplicate search requests
-    onSearch(value.trim());
+
+    const query = value.trim();
+    if (!query || pending) return;
+
+    onSearch(query);
   }
 
   return (
-    <form onSubmit={submit} className="row">
+    <form className="innaika-search-field" onSubmit={submit} role="search">
+      <Search size={18} className="innaika-search-field__icon" />
+
       <input
         type="search"
-        className="input flex-1"
         value={value}
         onChange={(e) => setValue(e.target.value)}
         placeholder={placeholder}
         disabled={pending}
+        aria-label="Search"
       />
+
       <button
-        className="btn"
         type="submit"
-        disabled={pending}
-        aria-busy={pending || undefined}
+        disabled={!value.trim() || pending}
+        aria-label="Submit search"
       >
-        {pending && <span className="spinner btn-spinner" aria-hidden="true" />}
-        {pending ? 'Searching…' : 'Search'}
+        {pending ? (
+          <span className="spinner btn-spinner" aria-hidden="true" />
+        ) : (
+          <ArrowRight size={17} />
+        )}
       </button>
     </form>
   );
