@@ -4418,10 +4418,10 @@ mark.hl {
   line-height: var(--leading-relaxed, 1.6);
   font-size: var(--text-sm, 14px);
   color: var(--text, #f1f5f9);
-}
   /* FULL-FIDELITY: preserve spacing, never clip or drop visible words */
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
 
 .segment.is-match {
   background: var(--mention-soft, rgba(250, 204, 21, 0.1));

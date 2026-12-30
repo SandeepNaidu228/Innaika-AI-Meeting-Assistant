@@ -8,7 +8,6 @@ import {
   Info,
   RefreshCw,
   Sparkles,
-  Target,
   Lightbulb,
   ListChecks,
 } from "lucide-react";

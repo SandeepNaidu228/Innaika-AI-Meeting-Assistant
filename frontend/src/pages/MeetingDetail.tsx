@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { usePendingAction } from '../hooks/usePending';
 import {
@@ -77,114 +77,58 @@ function attendeeInitials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-const PIPELINE_STEPS: { stage: string | null; label: string }[] = [
-  { stage: null, label: 'Upload' },
-  { stage: 'TRANSCRIBING', label: 'Transcription' },
-  { stage: 'TRANSCRIBING_AND_DIARIZING', label: 'Speaker diarization' },
-  { stage: 'GENERATING_SUMMARY', label: 'AI summary' },
-  { stage: 'EXTRACTING_ACTION_ITEMS', label: 'Action items' },
-  { stage: 'CREATING_JIRA_TICKETS', label: 'Jira tickets' },
-  { stage: 'SENDING_EMAIL', label: 'Email delivery' },
-  { stage: 'INDEXING_FOR_SEARCH', label: 'Indexing for search' },
-];
+const PIPELINE_STEPS = [
+  ['TRANSCRIBE', 'Transcription', 'TRANSCRIBING'],
+  ['DIARIZE', 'Speaker diarization', 'DIARIZING'],
+  ['SUMMARIZE', 'AI summary', 'GENERATING_SUMMARY'],
+  ['EXTRACT_ACTIONS', 'Action items', 'EXTRACTING_ACTION_ITEMS'],
+  ['JIRA', 'Jira tickets', 'CREATING_JIRA_TICKETS'],
+  ['EMBED', 'Indexing for search', 'INDEXING_FOR_SEARCH'],
+  ['EMAIL', 'Email delivery', 'SENDING_EMAIL'],
+] as const;
 
-/**
- * Permanent pipeline progress list for a meeting.
- *
- * Always rendered so the user can see where the meeting is:
- *
- * - **UPLOADED/PROCESSING**: the current stage is the active one
- *   (spinner), steps before it are done, the rest are pending.
- * - **READY**: the meeting is done — every step is marked finished.
- *   If a post-READY hook (summary, action items, Jira, indexing, email)
- *   is still running in the background, a small note says which one
- *   instead of the misleading "Processing…" header.
- * - **FAILED**: the stage the backend preserved is shown in red as the
- *   failure point; earlier steps are done, later ones never ran.
- */
-function ProcessingTracker({
-  stage,
-  status,
-  error,
-}: {
+function ProcessingTracker({ stage, status, jobs }: {
   stage: string | null;
   status: Meeting['status'];
-  error: string | null;
+  jobs: JobRun[];
 }) {
   const failed = status === 'FAILED';
-  // The meeting is fully processed once it is READY; background hooks
-  // (summary, action items, Jira, indexing, email) may still be running
-  // and are surfaced as a small note instead of a "Processing" header.
-  const allDone = status === 'READY';
-  const activeIdx = PIPELINE_STEPS.findIndex((s) => s.stage === stage);
-
-  let current: ReactNode;
-  if (failed) {
-    current = (
-      <>
-        <span className="stage-tracker__status-icon stage-tracker__status-icon--failed" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M18 6 6 18" />
-            <path d="m6 6 12 12" />
-          </svg>
-        </span>
-        <strong>
-          {activeIdx >= 0
-            ? `Processing failed at ${PIPELINE_STEPS[activeIdx].label}`
-            : 'Processing failed'}
-        </strong>
-        {error && <span className="stage-tracker__error">{error}</span>}
-      </>
-    );
-  } else if (allDone) {
-    current = (
-      <>
-        <span className="stage-tracker__status-icon stage-tracker__status-icon--done" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M20 6 9 17l-5-5" />
-          </svg>
-        </span>
-        <strong>Processing complete</strong>
-        <span className="muted">— all steps finished</span>
-      </>
-    );
-  } else {
-    current = (
-      <>
-        <span className="spinner" aria-hidden="true" />
-        <strong>{processingStageLabel(stage)}</strong>
-        <span className="muted">— this usually takes a few minutes</span>
-      </>
-    );
-  }
+  const ready = status === 'READY';
+  const running = !failed && (!ready || !!stage);
+  // The jobs endpoint returns oldest first. A later retry replaces a failure.
+  const latest = new Map(jobs.map(job => [job.job_type, job]));
+  const title = failed ? 'Processing failed'
+    : running ? (status === 'UPLOADED' ? 'Waiting for processing' : processingStageLabel(stage))
+    : 'Transcript ready';
 
   return (
     <div className="stage-tracker" role="status" aria-live="polite">
-      <div className="stage-tracker__current">{current}</div>
-      {allDone && activeIdx >= 0 && (
-        <div className="stage-tracker__note">
-          Still working in the background: {PIPELINE_STEPS[activeIdx].label}…
-        </div>
-      )}
+      <div className="stage-tracker__current">
+        {running && <span className="spinner" aria-hidden="true" />}
+        <strong>{title}</strong>
+        {running && ready && <span className="muted">Transcript available</span>}
+      </div>
       <ol className="stage-tracker__steps">
-        {PIPELINE_STEPS.map((step, i) => {
-          let cls = '';
-          if (failed) {
-            if (activeIdx >= 0 && i === activeIdx) cls = 'failed';
-            else if (activeIdx >= 0 && i < activeIdx) cls = 'done';
-            else if (activeIdx < 0 && i === 0) cls = 'done'; // upload completed
-          } else if (allDone) {
-            cls = 'done'; // every step finished
-          } else if (activeIdx >= 0) {
-            if (i < activeIdx) cls = 'done';
-            else if (i === activeIdx) cls = 'active';
-          } else if (i === 0) {
-            cls = 'done'; // upload done, pipeline not started yet
-          }
+        <li className="done"><span className="stage-tracker__dot" aria-hidden="true" />Upload</li>
+        {PIPELINE_STEPS.map(([type, label, step]) => {
+          const job = latest.get(type);
+          const concurrent = stage === 'TRANSCRIBING_AND_DIARIZING'
+            && (type === 'TRANSCRIBE' || type === 'DIARIZE');
+          const active = running && (stage === step || (concurrent && !job?.finished_at));
+          const skipped = job?.error_message?.startsWith('SKIPPED');
+          const state = active ? 'Running'
+            : skipped ? 'Skipped'
+            : job?.status === 'FAILED' ? 'Failed'
+            : job?.status === 'SUCCESS' ? 'Done'
+            : job?.status === 'RUNNING' ? 'Running'
+            : job?.status === 'PENDING' ? 'Pending'
+            : 'No result';
+          const cls = state === 'Running' ? 'active' : state === 'Done' ? 'done'
+            : state === 'Failed' ? 'failed' : '';
           return (
-            <li key={step.stage ?? 'upload'} className={cls}>
+            <li key={type} className={cls} aria-label={label + ' — ' + state} title={state}>
               <span className="stage-tracker__dot" aria-hidden="true" />
-              {step.label}
+              {label}{state !== 'Done' && state !== 'No result' && ' · ' + state}
             </li>
           );
         })}
@@ -258,6 +202,8 @@ export function MeetingDetail() {
 
   useEffect(() => {
     if (!id) return;
+    setJobs([]);
+    setJobsError(false);
     refresh();
   }, [id]);
 
@@ -277,6 +223,27 @@ export function MeetingDetail() {
     const t = setInterval(() => refresh({ poll: true }), 5000);
     return () => clearInterval(t);
   }, [id, isProcessing]);
+
+  const [jobsError, setJobsError] = useState(false);
+  // Refresh when the meeting poll advances, on tab entry, and once after
+  // the background stage clears. Ignore responses for a previous meeting.
+  useEffect(() => {
+    if (!id || meeting?.id !== id) return;
+    let cancelled = false;
+    jobsApi.list(id, { force: true }).then(rows => {
+      if (cancelled) return;
+      setJobs(rows);
+      setJobsError(false);
+    }).catch(() => {
+      if (!cancelled) setJobsError(true);
+    });
+    return () => { cancelled = true; };
+  }, [id, meeting, tab]);
+
+  const extraction = jobs.filter(j => j.meeting_id === id && j.job_type === 'EXTRACT_ACTIONS').pop();
+  useEffect(() => {
+    if (extraction?.status === 'SUCCESS') loadActions(true);
+  }, [id, extraction?.id, extraction?.status]);
 
   // Once the meeting is READY, fetch the summary + action items
   // automatically so the tabs are populated without a manual click.
@@ -323,7 +290,7 @@ export function MeetingDetail() {
     const seq = ++refreshSeq.current;
     refreshInFlight.current = true;
     try {
-      const m = await meetingsApi.get(id);
+      const m = await meetingsApi.get(id, { force: true });
       if (seq !== refreshSeq.current) return;
       setMeeting(m);
       if (m.status === 'READY') {
@@ -352,7 +319,7 @@ export function MeetingDetail() {
     if (summary && !force) return;
     setSummaryError(undefined);
     try {
-      const s = await summaryApi.get(id);
+      const s = await summaryApi.get(id, { force });
       setSummary(s);
       setSummaryStatus('ok');
     } catch (e: any) {
@@ -382,7 +349,7 @@ export function MeetingDetail() {
     if (actions !== null && !force) return;
     setActionsError(undefined);
     try {
-      const resp: ActionItemListResponse = await actionItemsApi.list(id);
+      const resp: ActionItemListResponse = await actionItemsApi.list(id, { force });
       setActions(resp.items);
       setActionsStatus('ok');
     } catch (e: any) {
@@ -407,9 +374,8 @@ export function MeetingDetail() {
     setTab(t);
     try {
       if (t === 'summary') await loadSummary();
-      if (t === 'actions') await loadActions();
+      if (t === 'actions') await loadActions(true);
       if (t === 'jira' && jiraLinks === null) await loadJiraLinks();
-      if (t === 'jobs' && jobs.length === 0) setJobs(await jobsApi.list(id));
     } finally {
       tabLoadInFlight.current = false;
     }
@@ -630,7 +596,7 @@ export function MeetingDetail() {
         <ProcessingTracker
           stage={meeting.processing_stage ?? null}
           status={meeting.status}
-          error={meeting.error_message}
+          jobs={jobs.filter(job => job.meeting_id === meeting.id)}
         />
         {meeting.error_message && (
           <div className="error-banner">{meeting.error_message}</div>
@@ -1002,6 +968,7 @@ export function MeetingDetail() {
         {tab === 'jobs' && (
           <div>
             <h3>Job History</h3>
+            {jobsError && <p role="alert">Could not refresh job history. Results may be stale.</p>}
             {jobs.length === 0 ? (
               <p className="muted">No jobs recorded.</p>
             ) : (

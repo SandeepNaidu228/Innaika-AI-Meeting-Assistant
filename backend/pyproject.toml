@@ -16,6 +16,7 @@ dependencies = [
     "pydantic-settings>=2.2.0",
     "python-multipart>=0.0.9",
     "aiofiles>=23.2.0",
+    "av>=11",
     "faster-whisper>=1.0.0",
     "pyannote.audio>=3.1.0",
     "chromadb>=0.4.24",

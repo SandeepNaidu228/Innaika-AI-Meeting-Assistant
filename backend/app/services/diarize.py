@@ -565,9 +565,10 @@ def diarize_file(audio_path: Path, hf_token: str) -> DiarizationResult:
 
     try:
         with _PIPELINE_RUN_LOCK:
-            diarization_output = pipeline(
-                str(audio_path), **speaker_kwargs
-            )
+            from app.services.audio_decode import diarization_input
+
+            # Avoid the optional TorchCodec DLLs when opening audio on Windows.
+            diarization_output = pipeline(diarization_input(audio_path), **speaker_kwargs)
     except Exception as exc:
         # Surface the REAL underlying error (e.g. ``mkl_malloc: failed to
         # allocate memory`` from numpy/torch) together with the machine's

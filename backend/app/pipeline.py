@@ -187,13 +187,15 @@ def _ffmpeg_to_wav(src: Path, dst: Path) -> bool:
 
 
 def _fallback_processed(src: Path, dst: Path) -> Path:
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    if not dst.exists():
-        try:
-            shutil.copyfile(src, dst)
-        except Exception:
-            pass
-    return dst if dst.exists() else src
+    from app.services.audio_decode import write_pcm_wav
+
+    try:
+        write_pcm_wav(src, dst)
+    except Exception:
+        # Preserve the original for transcription engines with their own decoder.
+        logger.warning("pipeline.pyav_conversion_failed", exc_info=True)
+        return src
+    return dst
 
 
 async def run_pipeline(meeting_id: str) -> None:

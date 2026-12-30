@@ -12,7 +12,6 @@ import {
 import { AnimatePresence, motion } from "framer-motion";
 import {
   LayoutDashboard,
-  Upload,
   Search,
   MessageSquareText,
   Users,
@@ -26,7 +25,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Sparkles,
-  ChevronDown,
 } from "lucide-react";
 
 import { useTheme } from "./theme";
